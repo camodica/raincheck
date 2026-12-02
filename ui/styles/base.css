@@ -1,0 +1,75 @@
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-1);
+  background: var(--sky);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+a { color: var(--blue-deep); }
+a:hover { color: var(--blue-link-hover); }
+h1, h2, h3, p { margin: 0; }
+
+/* Type scale */
+.t-display { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
+.t-title { font-size: 22px; line-height: 28px; font-weight: 700; }
+.t-heading { font-size: 17px; line-height: 24px; font-weight: 600; }
+.t-body { font-size: 14px; line-height: 20px; font-weight: 400; color: var(--ink-2); }
+.t-small { font-size: 13px; line-height: 18px; font-weight: 400; color: var(--ink-2); }
+.t-caption { font-size: 12px; line-height: 16px; font-weight: 600; }
+.t-label { font-size: 11px; line-height: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+.t-mono { font-family: var(--mono); font-size: 12px; line-height: 16px; font-weight: 500; }
+
+/* App frame: sky with blurred clouds, header, then the screen. */
+.app {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--sky);
+}
+.app__cloud { position: absolute; border-radius: 50%; pointer-events: none; }
+.app__cloud--a { left: -120px; top: -160px; width: 560px; height: 560px; background: var(--mist); filter: blur(80px); opacity: 0.9; }
+.app__cloud--b { right: -80px; top: 120px; width: 520px; height: 520px; background: var(--rain); filter: blur(90px); opacity: 0.8; }
+.app__cloud--c { left: 380px; bottom: -220px; width: 600px; height: 460px; background: var(--haze); filter: blur(80px); }
+.app__body {
+  position: relative;
+  height: 100%;
+  padding: 18px var(--pad-main) var(--pad-main);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter);
+}
+.app__screen { flex: 1; min-height: 0; display: flex; gap: var(--gutter); }
+
+/* Glass surfaces */
+.glass-1 {
+  background: var(--glass-1-bg);
+  border: 1px solid var(--glass-1-line);
+  backdrop-filter: blur(var(--glass-1-blur));
+  border-radius: var(--r-modal);
+}
+.glass-2 {
+  background: var(--glass-2-bg);
+  border: 1px solid var(--glass-2-line);
+  backdrop-filter: blur(var(--glass-2-blur));
+  border-radius: var(--r-panel);
+}
+.glass-3 {
+  background: var(--glass-3-bg);
+  backdrop-filter: blur(var(--glass-3-blur));
+  border-radius: var(--r-modal);
+  box-shadow: var(--lift-3);
+}
+.panel-main { flex: 1; min-width: 0; padding: var(--pad-main); display: flex; flex-direction: column; gap: 16px; }
+.panel-side { width: 280px; flex-shrink: 0; padding: var(--pad-side); display: flex; flex-direction: column; gap: 12px; }
+.screen-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.screen-head p { margin-top: 4px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.grow { flex: 1; }

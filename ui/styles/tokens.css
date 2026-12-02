@@ -1,0 +1,87 @@
+/* Cloud glass tokens, from the Foundations board on the design canvas.
+   Owned by the scaffold. Use these variables; never hard-code colors. */
+:root {
+  /* Sky backdrop */
+  --sky: #C9D1DC;
+  --mist: #F4F7FB;
+  --rain: #9DB6D8;
+  --haze: #E9ECF1;
+
+  /* Ink */
+  --ink-1: #17202C;  /* primary */
+  --ink-2: #2B3646;  /* body */
+  --ink-3: #3A4658;  /* secondary */
+  --ink-4: #556275;  /* hint */
+  --ink-6: rgba(23, 32, 44, 0.06);
+  --ink-12: rgba(23, 32, 44, 0.12);
+  --ink-25: rgba(23, 32, 44, 0.25);
+
+  /* Accent */
+  --blue: #2F6FEB;
+  --blue-hover: #2560D6;
+  --blue-pressed: #1F4FB8;
+  --blue-deep: #1F4FB8;
+  --blue-link-hover: #163C8C;
+  --blue-tint: rgba(47, 111, 235, 0.14);
+  --focus-ring: 0 0 0 4px rgba(47, 111, 235, 0.35);
+
+  /* Status */
+  --connected: #1E8A4C;
+  --caution: #8A4B00;
+  --danger: #C62828;
+  --offline: #556275;
+  --caution-tint: #FFF4E5;
+  --caution-line: #F2D2A6;
+  --caution-text: #5C3300;
+  --success-tint: #E7F4EC;
+  --success-text: #17703D;
+  --danger-tint: #FCE8E8;
+
+  /* Glass */
+  --glass-1-bg: rgba(255, 255, 255, 0.32);
+  --glass-1-line: rgba(255, 255, 255, 0.65);
+  --glass-1-blur: 28px;
+  --glass-2-bg: rgba(255, 255, 255, 0.45);
+  --glass-2-line: rgba(255, 255, 255, 0.70);
+  --glass-2-blur: 24px;
+  --glass-3-bg: rgba(255, 255, 255, 0.86);
+  --glass-3-blur: 32px;
+  --scrim: rgba(23, 32, 44, 0.28);
+  --card-bg: rgba(255, 255, 255, 0.55);
+  --card-selected-bg: rgba(255, 255, 255, 0.90);
+  --control-bg: rgba(255, 255, 255, 0.60);
+  --control-line: rgba(255, 255, 255, 0.90);
+
+  /* Elevation */
+  --lift-1: 0 2px 4px rgba(23, 32, 44, 0.18);
+  --lift-2: 0 20px 40px rgba(23, 32, 44, 0.18);
+  --lift-3: 0 30px 80px rgba(23, 32, 44, 0.35);
+
+  /* Radii */
+  --r-chip: 6px;
+  --r-small: 10px;
+  --r-control: 12px;
+  --r-row: 14px;
+  --r-card: 18px;
+  --r-panel: 22px;
+  --r-modal: 26px;
+  --r-pill: 999px;
+
+  /* Type */
+  --font: "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Spacing */
+  --gutter: 20px;
+  --pad-main: 24px;
+  --pad-side: 20px;
+}
+
+/* Settings > Reduce transparency: flat fills instead of blur. */
+:root[data-reduce-transparency="true"] {
+  --glass-1-blur: 0px;
+  --glass-2-blur: 0px;
+  --glass-3-blur: 0px;
+  --glass-1-bg: rgba(236, 240, 245, 0.96);
+  --glass-2-bg: rgba(242, 245, 249, 0.97);
+}

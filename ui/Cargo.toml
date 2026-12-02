@@ -1,0 +1,19 @@
+[package]
+name = "raincheck-ui"
+description = "Raincheck UI: Leptos (CSR) compiled to wasm32, served by Trunk."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+raincheck-core.workspace = true
+raincheck-proto.workspace = true
+leptos.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "KeyboardEvent", "MouseEvent"] }
+serde-wasm-bindgen = "0.6"
+console_error_panic_hook = "0.1"

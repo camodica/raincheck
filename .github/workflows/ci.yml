@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Test and lint (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
+      - name: System libraries for Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libudev-dev librsvg2-dev libayatana-appindicator3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk
+      - name: Build UI
+        working-directory: ui
+        run: trunk build
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Tests
+        run: cargo test -p raincheck-core -p raincheck-proto -p raincheck-device
+      - name: Clippy (native)
+        run: cargo clippy --workspace --exclude raincheck-ui --all-targets -- -D warnings
+      - name: Clippy (UI, wasm32)
+        run: cargo clippy -p raincheck-ui --target wasm32-unknown-unknown -- -D warnings
+
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk,cargo-binstall
+      - name: Install Tauri CLI
+        run: cargo binstall -y tauri-cli --version "^2"
+      - name: Build installer
+        working-directory: src-tauri
+        run: cargo tauri build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raincheck-windows-installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
