@@ -198,28 +198,10 @@ pub fn capture_builtin(paths: &Paths, snap: &Snapshot) {
     }
 }
 
-/// Queue the changes that turn the current working state into `p`.
+/// Queue the changes that turn the board into `p` (replaces any queued
+/// edits to the same keys).
 pub fn queue_profile(q: &mut ChangeQueue, p: &Profile) {
-    // Each key is set at most once, so one working view is enough.
-    let Some(working) = q.working().or_else(|| q.base.clone()) else {
-        return;
-    };
-    for l in 0..LAYERS {
-        for k in layout::KEYS.iter() {
-            let Some(to) = p.keymap.get_key(l, k.id) else {
-                continue;
-            };
-            if to.is_dangerous() {
-                continue;
-            }
-            if working.keymap.get_key(l, k.id) != Some(to) {
-                q.set_key(l as u8, k.id, to);
-            }
-        }
-    }
-    if !same_macros(&working.macros, &p.macros) {
-        q.set_macros(p.macros.clone());
-    }
+    q.load_profile(p);
 }
 
 #[cfg(test)]
