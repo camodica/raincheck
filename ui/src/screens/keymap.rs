@@ -11,7 +11,9 @@ use leptos::prelude::*;
 use leptos::task::spawn_local;
 use raincheck_core::keycode::{picker_catalog, PickerCategory, PickerEntry};
 use raincheck_core::layout::{self, KeyDef};
-use raincheck_core::{ConnectionStatus, KeyAction, Keycode, PendingChange, QueuedChange, Snapshot};
+use raincheck_core::{
+    ConnectionStatus, KeyAction, Keycode, PendingChange, QueuedChange, RcError, Snapshot,
+};
 
 // ---------------------------------------------------------------------------
 // Copy and small helpers
@@ -181,6 +183,42 @@ fn change_text(c: &PendingChange) -> (String, String) {
         PendingChange::SetMacros { to, .. } => {
             let n = to.iter().filter(|m| !m.steps.is_empty()).count();
             ("Macros".into(), plural(n, "macro"))
+        }
+    }
+}
+
+/// Plain-language copy for a failed write. `landed` changes made it onto
+/// the keyboard before the failure; `left` are still queued.
+fn write_error(e: &RcError, landed: usize, left: usize) -> String {
+    let kept = if left == 1 {
+        "The change that didn't land is still queued".to_string()
+    } else {
+        format!("The {left} changes that didn't land are still queued")
+    };
+    let done = if landed > 0 {
+        format!("{} written first. ", plural(landed, "change"))
+    } else {
+        String::new()
+    };
+    match e {
+        RcError::NotConnected => format!(
+            "The keyboard was unplugged during the write. {done}{kept}, so plug it back in and write again."
+        ),
+        RcError::Timeout => format!(
+            "The keyboard stopped answering. {done}{kept}, so you can try again."
+        ),
+        RcError::VerifyFailed(ids) => format!(
+            "{done}{} didn't stick on the keyboard. {kept}, so you can try again.",
+            plural(ids.len(), "change")
+        ),
+        RcError::Conflict => "The keyboard changed since you made these edits, so nothing was written. Discard them or check the keymap and edit again.".into(),
+        RcError::BackupFailed(why) => format!("Couldn't save the backup, so nothing was written. {why}"),
+        other => {
+            if landed > 0 {
+                format!("{other} {done}{kept}.")
+            } else {
+                other.to_string()
+            }
         }
     }
 }
@@ -839,9 +877,13 @@ pub fn WriteConfirm() -> impl IntoView {
         busy.set(true);
         error.set(None);
         let with_backup = backup.get_untracked();
+        let before = app.queue.get_untracked().changes.len();
         spawn_local(async move {
             let b = app.backend();
-            match b.write(with_backup).await {
+            let res = b.write(with_backup).await;
+            let left = b.queue().await.map(|q| q.changes.len()).unwrap_or(before);
+            let landed = before.saturating_sub(left);
+            match res {
                 Ok(r) if r.failed.is_empty() => {
                     app.modal.set(None);
                     app.toast(format!("{} written", plural(r.written, "change")));
@@ -854,7 +896,7 @@ pub fn WriteConfirm() -> impl IntoView {
                         if r.failed.len() == 1 { "is" } else { "are" },
                     )));
                 }
-                Err(e) => error.set(Some(e.to_string())),
+                Err(e) => error.set(Some(write_error(&e, landed, left))),
             }
             busy.set(false);
             if let Ok(q) = b.queue().await {
@@ -892,7 +934,7 @@ pub fn WriteConfirm() -> impl IntoView {
             </ul>
             <Checkbox label="Save a backup profile of the current setup first" checked=backup/>
             {move || error.get().map(|e| view! { <Alert tone=AlertTone::Danger><span>{e}</span></Alert> })}
-            {move || blocked.get().map(|why| view! { <Alert tone=AlertTone::Caution><span>{why}</span></Alert> })}
+            {move || blocked.get().filter(|_| error.get().is_none()).map(|why| view! { <Alert tone=AlertTone::Caution><span>{why}</span></Alert> })}
             <div class="modal__foot">
                 <button type="button" class="btn km-btn-soft" node_ref=focus disabled=move || busy.get()
                     on:click=move |_| app.modal.set(None)>"Not yet"</button>
@@ -964,7 +1006,7 @@ pub fn ResetConfirm(macros: bool) -> impl IntoView {
             </div>
             <div class="cf-info">"Your current setup is saved as the profile “Before reset” first, so you can load it back."</div>
             {move || error.get().map(|e| view! { <Alert tone=AlertTone::Danger><span>{e}</span></Alert> })}
-            {move || blocked.get().map(|why| view! { <Alert tone=AlertTone::Caution><span>{why}</span></Alert> })}
+            {move || blocked.get().filter(|_| error.get().is_none()).map(|why| view! { <Alert tone=AlertTone::Caution><span>{why}</span></Alert> })}
             <div class="modal__foot">
                 <button type="button" class="btn km-btn-soft" node_ref=focus disabled=move || busy.get()
                     on:click=move |_| app.modal.set(None)>"Keep my setup"</button>
