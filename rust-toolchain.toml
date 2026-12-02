@@ -1,0 +1,5 @@
+# Pinned so a new stable clippy can't turn CI red overnight. Bump on purpose.
+[toolchain]
+channel = "1.97.0"
+components = ["clippy", "rustfmt"]
+targets = ["wasm32-unknown-unknown"]
