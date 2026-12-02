@@ -11,7 +11,10 @@ use crate::components::primitives::{Alert, AlertTone, Button, KeyChip, Variant};
 use crate::state::{use_app, AppState, Modal, Screen};
 use leptos::prelude::*;
 use leptos::task::spawn_local;
-use raincheck_core::{macros, Keycode, Macro, MacroStep, PendingChange, MACRO_BYTES};
+use raincheck_core::{macros, Keycode, Macro, MacroStep, PendingChange};
+
+/// Usable macro bytes (the last byte is the write guard).
+const CAP: usize = macros::CAPACITY;
 
 /// One row in the step list. A row can stand for several steps
 /// ("Release all keys" = the trailing key-ups).
@@ -273,7 +276,7 @@ pub fn MacrosScreen() -> impl IntoView {
         app.status.get().can_write()
             && !app.settings.get().safe_mode
             && !app.queue.get().changes.is_empty()
-            && bytes.get() <= MACRO_BYTES
+            && bytes.get() <= CAP
     };
 
     let new_macro = move |_: leptos::ev::MouseEvent| {
@@ -444,10 +447,10 @@ pub fn MacrosScreen() -> impl IntoView {
             <div class="macros__mem">
                 <div class="macros__mem-head">
                     <span>"Macro memory"</span>
-                    <span class="macros__mem-n">{move || format!("{} of {MACRO_BYTES} bytes", bytes.get())}</span>
+                    <span class="macros__mem-n">{move || format!("{} of {CAP} bytes", bytes.get())}</span>
                 </div>
-                <div class=move || { if bytes.get() > MACRO_BYTES { "meter meter--over" } else { "meter" } }>
-                    <div class="meter__fill" style=move || format!("width:{}%", (bytes.get() * 100 / MACRO_BYTES).clamp(if bytes.get() > 0 { 1 } else { 0 }, 100))></div>
+                <div class=move || { if bytes.get() > CAP { "meter meter--over" } else { "meter" } }>
+                    <div class="meter__fill" style=move || format!("width:{}%", (bytes.get() * 100 / CAP).clamp(if bytes.get() > 0 { 1 } else { 0 }, 100))></div>
                 </div>
             </div>
         </aside>
@@ -493,8 +496,8 @@ pub fn MacrosScreen() -> impl IntoView {
             </div>
             {text_row}
             {wait_row}
-            {move || (bytes.get() > MACRO_BYTES).then(|| view! {
-                <Alert tone=AlertTone::Danger><span>{format!("Your macros need {} bytes but the keyboard only has {MACRO_BYTES}. Shorten one to write them.", bytes.get())}</span></Alert>
+            {move || (bytes.get() > CAP).then(|| view! {
+                <Alert tone=AlertTone::Danger><span>{format!("Your macros need {} bytes but the keyboard only has {CAP}. Shorten one to write them.", bytes.get())}</span></Alert>
             })}
             <div class="grow"></div>
             <div class="macros__foot">
