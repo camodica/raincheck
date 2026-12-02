@@ -8,7 +8,7 @@ use crate::demo::DemoBackend;
 use crate::tauri;
 use raincheck_core::{
     commands as c, profile::ProfileMeta, BackendEvent, ConnectionStatus, Keycode, LightingState,
-    Macro, QueueView, RcResult, Settings, Snapshot, WriteReport,
+    Macro, QueueView, RcError, RcResult, Settings, Snapshot, WriteReport,
 };
 use serde::Serialize;
 
@@ -247,6 +247,17 @@ impl Backend {
         match self {
             Backend::Tauri => tauri::call(c::SAVE_DIAGNOSTICS, &A { include_macros }).await,
             Backend::Demo(d) => d.save_diagnostics(include_macros),
+        }
+    }
+
+    /// Show or hide the always-on-top Fn overlay window. The demo has no
+    /// second window, so it reports that instead.
+    pub async fn overlay_toggle(&self) -> RcResult<()> {
+        match self {
+            Backend::Tauri => tauri::call(c::OVERLAY_TOGGLE, &NoArgs {}).await,
+            Backend::Demo(_) => Err(RcError::Io(
+                "The overlay only works in the desktop app, not the demo.".into(),
+            )),
         }
     }
 }
