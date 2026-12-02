@@ -22,8 +22,8 @@ impl Default for MockKeyboard {
     fn default() -> Self {
         let mut keymap = Keymap::default();
         let l0 = raincheck_core::layout::default_layer0();
-        for l in 0..LAYERS {
-            keymap.layers[l] = if l == 1 {
+        for (l, layer) in keymap.layers.iter_mut().enumerate().take(LAYERS) {
+            *layer = if l == 1 {
                 vec![raincheck_core::Keycode::TRANSPARENT; SLOTS]
             } else {
                 l0.clone()

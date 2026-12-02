@@ -42,7 +42,7 @@ impl Keymap {
             .as_chunks::<2>()
             .0
             .iter()
-            .map(|b| Keycode(u16::from_be_bytes(*b)))
+            .map(|b| Keycode(u16::from_be_bytes([b[0], b[1]])))
             .collect();
         Some(Self {
             layers: codes.chunks(SLOTS).map(|c| c.to_vec()).collect(),
