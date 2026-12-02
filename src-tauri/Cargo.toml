@@ -1,0 +1,22 @@
+[package]
+name = "raincheck"
+description = "Raincheck: keymap and macro editor for the Wobkey Rainy75 Pro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "raincheck_app"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+raincheck-core.workspace = true
+raincheck-proto.workspace = true
+raincheck-device.workspace = true
+tauri.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

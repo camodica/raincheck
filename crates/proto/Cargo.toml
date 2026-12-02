@@ -1,0 +1,11 @@
+[package]
+name = "raincheck-proto"
+description = "VIA protocol-11 codec, the write flow, and MockKeyboard. Pure Rust, no I/O: compiles to wasm32 so the UI demo runs the real logic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+raincheck-core.workspace = true
+serde.workspace = true
+thiserror.workspace = true

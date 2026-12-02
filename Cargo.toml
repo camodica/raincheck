@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/proto", "crates/device", "src-tauri", "ui"]
+default-members = ["crates/core", "crates/proto", "crates/device", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/camodica/raincheck"
+
+[workspace.dependencies]
+raincheck-core = { path = "crates/core" }
+raincheck-proto = { path = "crates/proto" }
+raincheck-device = { path = "crates/device" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tracing = "0.1"
+hidapi = { version = "2.6.7", default-features = false, features = ["windows-native", "linux-static-hidraw"] }
+leptos = { version = "=0.8.23", features = ["csr"] }
+tauri = { version = "=2.13.0", features = ["tray-icon"] }
+tauri-build = { version = "2" }
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = "s"
