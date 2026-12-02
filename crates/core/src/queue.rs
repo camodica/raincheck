@@ -355,8 +355,10 @@ mod tests {
             vec![2, 3]
         );
         // A default (deserialized-empty) queue still starts at 1.
-        let mut d = ChangeQueue::default();
-        d.base = Some(base());
+        let mut d = ChangeQueue {
+            base: Some(base()),
+            ..Default::default()
+        };
         d.set_key(0, "Caps", ESC);
         assert_eq!(d.changes[0].id, 1);
     }
