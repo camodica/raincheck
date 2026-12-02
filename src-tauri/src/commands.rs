@@ -403,3 +403,65 @@ pub async fn save_diagnostics(
         include_macros,
     )
 }
+
+/// Newest file in the Backups folder, by modified time.
+fn latest_backup(state: &AppState) -> Option<PathBuf> {
+    std::fs::read_dir(&state.paths.backups)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            e.file_name()
+                .to_string_lossy()
+                .ends_with(raincheck_core::profile::EXTENSION)
+        })
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
+        .map(|e| e.path())
+}
+
+/// Warnings for the app shell: interrupted macro write, re-applied edits.
+#[tauri::command]
+pub fn notices(state: State<'_, AppState>) -> RcResult<raincheck_core::Notices> {
+    let macro_write_interrupted = state
+        .io()
+        .ok()
+        .and_then(|io| {
+            io.call(|ctx: &mut IoCtx| ctx.session.as_ref().map(|s| s.macro_write_interrupted))
+                .ok()
+                .flatten()
+        })
+        .unwrap_or(false);
+    let reapplied = if state.queue().changes.is_empty() {
+        0
+    } else {
+        *state.reapplied.lock().unwrap_or_else(|e| e.into_inner())
+    };
+    Ok(raincheck_core::Notices {
+        macro_write_interrupted,
+        reapplied,
+        latest_backup: latest_backup(&state)
+            .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned())),
+    })
+}
+
+/// Queue the newest backup, like loading a profile. The person still
+/// reviews and writes it.
+#[tauri::command]
+pub fn restore_latest_backup(app: AppHandle, state: State<'_, AppState>) -> RcResult<QueueView> {
+    let path = latest_backup(&state)
+        .ok_or_else(|| RcError::Profile("There's no backup to restore yet.".into()))?;
+    let p = profiles::read(&path)?;
+    state.edit_queue(&app, |q| {
+        if q.base.is_none() {
+            return Err(RcError::NotConnected);
+        }
+        profiles::queue_profile(q, &p);
+        Ok(())
+    })
+}
+
+/// Hide the "edits were re-applied" notice.
+#[tauri::command]
+pub fn dismiss_reapplied(state: State<'_, AppState>) -> RcResult<()> {
+    *state.reapplied.lock().unwrap_or_else(|e| e.into_inner()) = 0;
+    Ok(())
+}

@@ -4,4 +4,5 @@
 pub mod header;
 pub mod icons;
 pub mod keyboard;
+pub mod notices;
 pub mod primitives;

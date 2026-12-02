@@ -2,6 +2,7 @@
 
 use crate::backend::Backend;
 use crate::components::header::Header;
+use crate::components::notices::NoticeBar;
 use crate::screens;
 use crate::state::{AppState, Modal, Screen};
 use leptos::prelude::*;
@@ -59,6 +60,7 @@ pub fn App() -> impl IntoView {
             <div class="app__cloud app__cloud--c" aria-hidden="true"></div>
             <div class="app__body">
                 <Header/>
+                <NoticeBar/>
                 <div class="app__screen">
                     {move || match app.screen.get() {
                         Screen::Connect => screens::connect::ConnectScreen().into_any(),

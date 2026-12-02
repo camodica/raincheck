@@ -260,4 +260,27 @@ impl Backend {
             )),
         }
     }
+
+    pub async fn notices(&self) -> RcResult<raincheck_core::Notices> {
+        match self {
+            Backend::Tauri => tauri::call(c::NOTICES, &NoArgs {}).await,
+            Backend::Demo(_) => Ok(raincheck_core::Notices::default()),
+        }
+    }
+
+    pub async fn restore_latest_backup(&self) -> RcResult<QueueView> {
+        match self {
+            Backend::Tauri => tauri::call(c::RESTORE_LATEST_BACKUP, &NoArgs {}).await,
+            Backend::Demo(_) => Err(raincheck_core::RcError::Profile(
+                "Backups aren't available in the demo.".into(),
+            )),
+        }
+    }
+
+    pub async fn dismiss_reapplied(&self) -> RcResult<()> {
+        match self {
+            Backend::Tauri => tauri::call(c::DISMISS_REAPPLIED, &NoArgs {}).await,
+            Backend::Demo(_) => Ok(()),
+        }
+    }
 }

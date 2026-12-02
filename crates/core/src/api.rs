@@ -98,6 +98,19 @@ impl Default for Settings {
     }
 }
 
+/// Things the app should warn about after connecting.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Notices {
+    /// The macro buffer's guard byte was left set: a macro write was cut
+    /// off and the macros may be corrupt (review finding 2).
+    pub macro_write_interrupted: bool,
+    /// The board changed since these queued edits were made; they were
+    /// re-applied on top of what is on it now. 0 = nothing to say.
+    pub reapplied: usize,
+    /// File name of the newest backup, if any.
+    pub latest_backup: Option<String>,
+}
+
 /// Events the backend pushes to the UI. Tauri event name: `raincheck://event`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "data")]
@@ -162,6 +175,9 @@ pub mod commands {
     pub const SETTINGS: &str = "settings";
     pub const SETTINGS_SET: &str = "settings_set";
     pub const SAVE_DIAGNOSTICS: &str = "save_diagnostics";
+    pub const NOTICES: &str = "notices";
+    pub const RESTORE_LATEST_BACKUP: &str = "restore_latest_backup";
+    pub const DISMISS_REAPPLIED: &str = "dismiss_reapplied";
     /// Show or hide the Fn overlay window. No arguments.
     pub const OVERLAY_TOGGLE: &str = "overlay_toggle";
 }
