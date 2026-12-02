@@ -25,3 +25,18 @@ pub trait Transport {
     /// Throw away any input reports already queued (review finding 4).
     fn drain(&mut self);
 }
+
+impl<T: Transport + ?Sized> Transport for Box<T> {
+    fn send(&mut self, report: &Report) -> Result<(), TransportError> {
+        (**self).send(report)
+    }
+    fn recv(&mut self, timeout_ms: u32) -> Result<Report, TransportError> {
+        (**self).recv(timeout_ms)
+    }
+    fn drain(&mut self) {
+        (**self).drain()
+    }
+}
+
+/// A transport that can move to the I/O thread.
+pub type BoxTransport = Box<dyn Transport + Send>;
