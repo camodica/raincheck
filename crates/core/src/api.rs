@@ -162,6 +162,8 @@ pub mod commands {
     pub const SETTINGS: &str = "settings";
     pub const SETTINGS_SET: &str = "settings_set";
     pub const SAVE_DIAGNOSTICS: &str = "save_diagnostics";
+    /// Show or hide the Fn overlay window. No arguments.
+    pub const OVERLAY_TOGGLE: &str = "overlay_toggle";
 }
 
 /// Convenience: a profile list entry type re-export for the UI.

@@ -96,8 +96,8 @@ pub fn factory_keymap() -> Keymap {
     base[7 * MATRIX_COLS + 1] = Keycode(0x00A9);
     let fnl = factory_fn_layer();
     let mut km = Keymap::default();
-    for l in 0..LAYERS {
-        km.layers[l] = if l % 2 == 1 {
+    for (l, layer) in km.layers.iter_mut().enumerate() {
+        *layer = if l % 2 == 1 {
             fnl.clone()
         } else {
             base.clone()

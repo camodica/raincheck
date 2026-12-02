@@ -20,3 +20,9 @@ tauri.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-dialog = "2"
+tracing-subscriber = { version = "0.3", features = ["fmt", "registry"] }
+tracing-appender = "0.2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
