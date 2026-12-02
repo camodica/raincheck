@@ -21,6 +21,8 @@ pub struct AppState {
     pub paths: Paths,
     pub io: OnceLock<IoThread>,
     pub logging: Logging,
+    /// Queued edits re-applied onto a changed board (see `adopt_snapshot`).
+    pub reapplied: Mutex<usize>,
     writing: AtomicBool,
 }
 
@@ -49,6 +51,7 @@ impl AppState {
             paths,
             io: OnceLock::new(),
             logging,
+            reapplied: Mutex::new(0),
             writing: AtomicBool::new(false),
         }
     }
@@ -139,6 +142,7 @@ impl AppState {
                     q.changes.len()
                 );
                 let old = std::mem::take(&mut q.changes);
+                *lock(&self.reapplied) = old.len();
                 q.base = Some(snap.clone());
                 for c in old {
                     match c.change {

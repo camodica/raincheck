@@ -155,6 +155,9 @@ pub fn run() {
             commands::settings_set,
             commands::save_diagnostics,
             commands::overlay_toggle,
+            commands::notices,
+            commands::restore_latest_backup,
+            commands::dismiss_reapplied,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Raincheck")

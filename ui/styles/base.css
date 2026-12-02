@@ -73,3 +73,7 @@ h1, h2, h3, p { margin: 0; }
 .screen-head p { margin-top: 4px; }
 .row { display: flex; align-items: center; gap: 8px; }
 .grow { flex: 1; }
+
+/* Fn overlay window: transparent, keyboard only. */
+body.overlay { background: transparent; }
+.overlay__frame { height: 100vh; display: flex; align-items: center; justify-content: center; }

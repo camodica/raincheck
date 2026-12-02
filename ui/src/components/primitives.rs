@@ -3,6 +3,8 @@
 use super::icons::{Icon, Svg};
 use leptos::prelude::*;
 
+// Part of the design system even where no screen uses a variant yet.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Variant {
     #[default]
@@ -13,6 +15,7 @@ pub enum Variant {
     Dark,
 }
 
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Size {
     Small,
@@ -111,26 +114,6 @@ pub fn KeyChip(#[prop(into)] text: String, #[prop(optional)] plain: bool) -> imp
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PillTone {
-    Connected,
-    Caution,
-    Offline,
-    Pending,
-}
-
-/// Status pill with a dot.
-#[component]
-pub fn Pill(tone: PillTone, #[prop(into)] text: Signal<String>) -> impl IntoView {
-    let class = match tone {
-        PillTone::Connected => "pill pill--connected",
-        PillTone::Caution => "pill pill--caution",
-        PillTone::Offline => "pill",
-        PillTone::Pending => "pill pill--pending",
-    };
-    view! { <span class=class><span class="pill__dot"></span>{move || text.get()}</span> }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AlertTone {
     Caution,
     Info,
@@ -208,16 +191,5 @@ pub fn ModalShell(
                 {children()}
             </div>
         </div>
-    }
-}
-
-/// A "not built yet" panel used by scaffold placeholders.
-#[component]
-pub fn Placeholder(#[prop(into)] title: String, #[prop(into)] note: String) -> impl IntoView {
-    view! {
-        <main class="glass-1 panel-main">
-            <h1 class="t-display">{title}</h1>
-            <div class="placeholder"><p class="t-body">{note}</p></div>
-        </main>
     }
 }
