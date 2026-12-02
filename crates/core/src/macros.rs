@@ -316,7 +316,7 @@ mod tests {
             })
         );
         let fits = m(vec![Text("x".repeat(CAPACITY - 1))]);
-        let b = encode(&[fits.clone()]).unwrap();
+        let b = encode(std::slice::from_ref(&fits)).unwrap();
         assert_eq!(b[CAPACITY], 0);
         assert_eq!(decode(&b).unwrap()[0], fits);
         assert_eq!(encoded_len(&[fits]), CAPACITY);
