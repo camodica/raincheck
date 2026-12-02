@@ -41,6 +41,17 @@ pub fn App() -> impl IntoView {
         }
     });
 
+    // The Tauri overlay window loads `index.html?overlay`: Fn sheet only.
+    let overlay = web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .is_some_and(|q| q.contains("overlay"));
+    if overlay {
+        if let Some(root) = document().document_element() {
+            let _ = root.set_attribute("data-overlay", "true");
+        }
+        return view! { <screens::fnsheet::FnOverlay/> }.into_any();
+    }
+
     view! {
         <div class="app">
             <div class="app__cloud app__cloud--a" aria-hidden="true"></div>
@@ -69,4 +80,5 @@ pub fn App() -> impl IntoView {
             {move || app.toast.get().map(|t| view! { <div class="toast" role="status">{t}</div> })}
         </div>
     }
+    .into_any()
 }

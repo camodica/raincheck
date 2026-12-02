@@ -216,3 +216,11 @@
 .cf-danger { background: var(--danger); color: #fff; padding: 0 18px; }
 .cf-danger:hover { background: var(--danger); filter: brightness(0.9); }
 .cf .btn--primary { padding: 0 18px; }
+
+/* --- fn overlay window (index.html?overlay) --- */
+:root[data-overlay="true"] body { background: transparent; }
+.fn-overlay { height: 100vh; display: flex; align-items: center; justify-content: center; }
+
+/* --- fn overlay window (index.html?overlay) --- */
+:root[data-overlay="true"] body { background: transparent; }
+.fn-overlay { height: 100vh; display: flex; align-items: center; justify-content: center; }

@@ -6,6 +6,7 @@ use crate::components::keyboard::{KbMode, Keyboard};
 use crate::components::primitives::{Button, Filter, KeyChip, SearchBox, Variant};
 use crate::state::{use_app, AppState};
 use leptos::prelude::*;
+use leptos::task::spawn_local;
 use raincheck_core::{layout, KeyAction, Keycode, PendingChange};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -163,12 +164,18 @@ pub fn FnSheetScreen() -> impl IntoView {
             let _ = w.print();
         }
     });
-    let pin = Callback::new(
-        move |_| match app.settings.get_untracked().overlay_shortcut {
-            Some(s) => app.toast(format!("Press {s} anywhere to show this sheet on top.")),
-            None => app.toast("Turn on the overlay shortcut in Settings first."),
-        },
-    );
+    let pin = Callback::new(move |_| {
+        spawn_local(async move {
+            match app.backend().overlay_toggle().await {
+                Ok(()) => {
+                    if let Some(s) = app.settings.get_untracked().overlay_shortcut {
+                        app.toast(format!("Overlay on. {s} shows or hides it anywhere."));
+                    }
+                }
+                Err(e) => app.error(&e),
+            }
+        });
+    });
 
     let chips = [
         (Group::All, "All"),
@@ -195,7 +202,7 @@ pub fn FnSheetScreen() -> impl IntoView {
             <div class="fnsheet__legend">
                 <span class="fnsheet__key"><span class="fnsheet__swatch"></span>"Fn action"</span>
                 <span class="fnsheet__key"><span class="fnsheet__swatch fnsheet__swatch--unknown"></span>"“?” is a Wobkey function, not identified yet"</span>
-                <span>"Pin as overlay: a shortcut shows a small copy on top of any window."</span>
+                <span>"Pin as overlay keeps a small copy on top of other windows. Your overlay shortcut shows or hides it."</span>
             </div>
         </main>
         <aside class="glass-2 panel-side fnsheet__side no-print" aria-label="All shortcuts">
@@ -226,5 +233,25 @@ pub fn FnSheetScreen() -> impl IntoView {
                 }}
             </div>
         </aside>
+    }
+}
+
+/// The always-on-top overlay window (`index.html?overlay`): just the
+/// keyboard with Fn labels, on a transparent background.
+#[component]
+pub fn FnOverlay() -> impl IntoView {
+    let app = use_app();
+    let custom = Memo::new(move |_| custom_fn_keys(&app));
+    let fn_labels = Signal::derive(move || {
+        custom
+            .get()
+            .into_iter()
+            .map(|(id, short, _)| (id, short))
+            .collect::<Vec<_>>()
+    });
+    view! {
+        <div class="fn-overlay" data-tauri-drag-region="">
+            <Keyboard mode=KbMode::Both u=40.0 fn_labels=fn_labels/>
+        </div>
     }
 }
