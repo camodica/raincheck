@@ -1,7 +1,4 @@
 //! Raincheck UI entry point.
-// Scaffold: many shared components are not used until the screens land.
-// Integration removes this.
-#![allow(dead_code)]
 
 mod app;
 mod backend;

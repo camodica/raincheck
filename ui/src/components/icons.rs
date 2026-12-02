@@ -2,6 +2,8 @@
 
 use leptos::prelude::*;
 
+// The full icon set from Foundations, used or not.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Icon {
     Cloud,
