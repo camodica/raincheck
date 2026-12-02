@@ -161,9 +161,9 @@ impl ChangeQueue {
     /// Slots that aren't physical keys (e.g. the knob slots) are left
     /// alone. Changes already queued are replaced.
     pub fn load_profile(&mut self, profile: &Profile) {
-        for layer in 0..crate::LAYERS.min(profile.keymap.layers.len()) {
+        for (layer, codes) in profile.keymap.layers.iter().enumerate().take(crate::LAYERS) {
             for kd in crate::layout::KEYS.iter() {
-                if let Some(code) = profile.keymap.layers[layer].get(kd.slot()) {
+                if let Some(code) = codes.get(kd.slot()) {
                     self.set_key(layer as u8, kd.id, *code);
                 }
             }
