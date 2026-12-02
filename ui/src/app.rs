@@ -12,6 +12,7 @@ pub fn App() -> impl IntoView {
     let backend = Backend::detect();
     let app = AppState::new(backend.clone());
     provide_context(app);
+    screens::install_demo_shortcuts(app);
 
     backend.subscribe(move |ev| match ev {
         BackendEvent::Connection(st) => {
