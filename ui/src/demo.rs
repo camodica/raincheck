@@ -1,27 +1,34 @@
 //! In-browser demo backend: no Windows, no keyboard.
 //!
-//! Workstream C owns this file. Target (spec review change 17): drive
-//! `raincheck_proto::Session` over `MockKeyboard` so the demo runs the real
-//! write flow. Until workstream B lands that flow, this is an in-memory
-//! version over `ChangeQueue` that behaves the same way from the UI's side:
-//! writes apply the queue to the "board", emit progress, snapshot and queue
-//! events, and take a backup profile first. Starts from the design's sample
-//! state (Caps Lock -> Esc pending, "Everyday" live).
+//! Workstream C owns this file. Per spec review change 17 the demo drives
+//! the real `raincheck_proto::Session` over `MockKeyboard`, so demo writes
+//! run the same flow as the app: conflict check against a fresh read,
+//! backup first, per-key write + readback, landing each verified change.
+//! Starts from the design's sample state (Caps Lock -> Esc pending,
+//! "Everyday" live).
+//!
+//! Hidden switches for trying failure paths (append to the URL):
+//! `?demo&fault=verify` (key writes don't stick), `?demo&fault=unplug`
+//! (cable pulled part-way through a write), `?demo&fault=timeout`.
 
 use raincheck_core::{
-    layout,
+    layout, macros,
     profile::{Profile, ProfileMeta, FORMAT},
     BackendEvent, ChangeQueue, ConnectionStatus, DeviceFingerprint, Keycode, Keymap, LightingState,
     Macro, MacroStep, PendingChange, QueueView, RcError, RcResult, Settings, Snapshot, WriteReport,
 };
+use raincheck_proto::{MockKeyboard, Session};
 use std::sync::{Arc, Mutex};
 
 type Listener = Arc<dyn Fn(BackendEvent) + Send + Sync>;
 
 struct DemoState {
     status: ConnectionStatus,
-    /// What is "on the keyboard".
+    session: Session<MockKeyboard>,
+    /// Last read of the board (macro names filled in from `names`).
     board: Snapshot,
+    /// The board doesn't store macro names; the app keeps them.
+    names: Vec<String>,
     queue: ChangeQueue,
     settings: Settings,
     profiles: Vec<Profile>,
@@ -41,19 +48,10 @@ fn today() -> String {
     now_iso().chars().take(10).collect()
 }
 
-/// Factory layer contents: layer 1 (Fn) is transparent in the demo, the
-/// rest copy the base layer.
-fn factory_keymap() -> Keymap {
-    let mut keymap = Keymap::default();
-    let l0 = layout::default_layer0();
-    for (l, layer) in keymap.layers.iter_mut().enumerate() {
-        *layer = if l == 1 {
-            vec![Keycode::TRANSPARENT; raincheck_core::SLOTS]
-        } else {
-            l0.clone()
-        };
-    }
-    keymap
+fn url_search() -> String {
+    web_sys::window()
+        .and_then(|w| w.location().search().ok())
+        .unwrap_or_default()
 }
 
 fn sample_macros() -> Vec<Macro> {
@@ -81,21 +79,6 @@ fn sample_macros() -> Vec<Macro> {
     macros
 }
 
-fn sample_snapshot() -> Snapshot {
-    Snapshot {
-        fingerprint: DeviceFingerprint::expected_wired(),
-        keymap: factory_keymap(),
-        macros: sample_macros(),
-        lighting: Some(LightingState {
-            brightness: 128,
-            effect: 7,
-            speed: 2,
-            hue: 142,
-            saturation: 188,
-        }),
-    }
-}
-
 fn profile(name: &str, saved: &str, keymap: Keymap, macros: Vec<Macro>) -> Profile {
     Profile {
         format: FORMAT,
@@ -107,27 +90,37 @@ fn profile(name: &str, saved: &str, keymap: Keymap, macros: Vec<Macro>) -> Profi
     }
 }
 
-/// Apply every pending change to a snapshot (doesn't rely on
-/// `ChangeQueue::working`, so the demo works before workstream A lands).
+/// Apply every pending change to a snapshot.
 fn apply(base: &Snapshot, changes: &[raincheck_core::QueuedChange]) -> Snapshot {
     let mut s = base.clone();
     for c in changes {
-        apply_one(&mut s, &c.change);
+        match &c.change {
+            PendingChange::SetKey {
+                layer, key_id, to, ..
+            } => {
+                if let Some(k) = layout::key(key_id) {
+                    s.keymap.set(*layer as usize, k.slot(), *to);
+                }
+            }
+            PendingChange::SetMacros { to, .. } => s.macros = to.clone(),
+        }
     }
     s
 }
 
-fn apply_one(s: &mut Snapshot, c: &PendingChange) {
-    match c {
-        PendingChange::SetKey {
-            layer, key_id, to, ..
-        } => {
-            if let Some(k) = layout::key(key_id) {
-                s.keymap.set(*layer as usize, k.slot(), *to);
-            }
+fn name_macros(snap: &mut Snapshot, names: &[String]) {
+    for (m, n) in snap.macros.iter_mut().zip(names) {
+        if !m.steps.is_empty() && m.name.is_empty() {
+            m.name = n.clone();
         }
-        PendingChange::SetMacros { to, .. } => s.macros = to.clone(),
     }
+}
+
+/// Save (or replace) a profile in the list.
+fn save_into(profiles: &mut Vec<Profile>, name: &str, snap: &Snapshot) {
+    let p = profile(name, &now_iso(), snap.keymap.clone(), snap.macros.clone());
+    profiles.retain(|x| x.name != name);
+    profiles.push(p);
 }
 
 impl Default for DemoBackend {
@@ -138,10 +131,38 @@ impl Default for DemoBackend {
 
 impl DemoBackend {
     pub fn new() -> Self {
-        let snap = sample_snapshot();
-        let mut queue = ChangeQueue::new(snap.clone());
+        let mut mock = MockKeyboard::default();
+        let sample = sample_macros();
+        if let Ok(mut bytes) = macros::encode(&sample) {
+            bytes.resize(mock.macro_buf.len(), 0);
+            mock.macro_buf = bytes;
+        }
+        let factory = mock.factory.clone();
+        let fp = mock.usb_fingerprint();
+        let mut session = Session::open(mock, fp).expect("mock handshake");
+        let mut board = session.read_snapshot().expect("mock read");
+        let names: Vec<String> = sample.iter().map(|m| m.name.clone()).collect();
+        name_macros(&mut board, &names);
+
+        let search = url_search();
+        let faults = &mut session.via.t.faults;
+        if search.contains("fault=verify") {
+            faults.ignore_key_writes = true;
+        }
+        if search.contains("fault=unplug") {
+            // The write first re-reads the board (about 60 requests), then
+            // writes and reads back each key: this pulls the cable after
+            // the first key lands.
+            faults.disconnect_after = Some(62);
+        }
+        if search.contains("fault=timeout") {
+            faults.drop_replies = 6;
+        }
+
+        let mut queue = ChangeQueue::new(board.clone());
         queue.set_key(0, "Caps", Keycode(0x0029));
-        let mut gaming = snap.keymap.clone();
+
+        let mut gaming = board.keymap.clone();
         if let Some(k) = layout::key("Win") {
             gaming.set(0, k.slot(), Keycode::NO);
         }
@@ -149,20 +170,22 @@ impl DemoBackend {
             profile(
                 "Everyday",
                 "2026-12-01T18:00:00Z",
-                snap.keymap.clone(),
-                snap.macros.clone(),
+                board.keymap.clone(),
+                board.macros.clone(),
             ),
-            profile("Wobkey default", "", factory_keymap(), vec![]),
+            profile("Wobkey default", "", factory, vec![]),
             profile(
                 "Gaming",
                 "2026-11-28T20:00:00Z",
                 gaming,
-                sample_macros().into_iter().take(1).collect(),
+                sample.into_iter().take(1).collect(),
             ),
         ];
         Self(Arc::new(Mutex::new(DemoState {
-            status: ConnectionStatus::Wired(snap.fingerprint.clone()),
-            board: snap,
+            status: ConnectionStatus::Wired(board.fingerprint.clone()),
+            session,
+            board,
+            names,
             queue,
             settings: Settings::default(),
             profiles,
@@ -208,11 +231,37 @@ impl DemoBackend {
         Ok(())
     }
 
-    fn save_profile(s: &mut DemoState, name: &str, snap: &Snapshot) -> ProfileMeta {
-        let p = profile(name, &now_iso(), snap.keymap.clone(), snap.macros.clone());
-        s.profiles.retain(|x| x.name != name);
-        s.profiles.push(p);
-        Self::meta(s, s.profiles.last().expect("just pushed"))
+    /// Re-read the board after a write or reset. The queue's base becomes
+    /// the fresh read; pending edits keep their target values.
+    fn reread(s: &mut DemoState, events: &mut Vec<BackendEvent>) {
+        match s.session.read_snapshot() {
+            Ok(mut snap) => {
+                name_macros(&mut snap, &s.names);
+                s.board = snap;
+            }
+            Err(RcError::NotConnected) | Err(RcError::Timeout) | Err(RcError::Io(_)) => {
+                if !s.session.via.t.connected {
+                    s.status = ConnectionStatus::Disconnected;
+                    events.push(BackendEvent::Connection(s.status.clone()));
+                }
+                return;
+            }
+            Err(_) => return,
+        }
+        let pending = std::mem::take(&mut s.queue.changes);
+        let next = s.queue.next_id;
+        s.queue = ChangeQueue::new(s.board.clone());
+        s.queue.next_id = next.max(1);
+        for c in pending {
+            match c.change {
+                PendingChange::SetKey {
+                    layer, key_id, to, ..
+                } => s.queue.set_key(layer, &key_id, to),
+                PendingChange::SetMacros { to, .. } => s.queue.set_macros(to),
+            }
+        }
+        events.push(BackendEvent::Snapshot(Box::new(s.board.clone())));
+        events.push(BackendEvent::Queue(Self::view(s)));
     }
 
     fn meta(s: &DemoState, p: &Profile) -> ProfileMeta {
@@ -279,45 +328,45 @@ impl DemoBackend {
         }))
     }
 
-    /// The spec's write flow, in memory: check the base still matches the
-    /// board, back up first (abort if that fails), land each change in
-    /// order with progress, then report.
+    /// The real write flow (`Session::write`) against the mock keyboard.
     pub fn write(&self, backup: bool) -> RcResult<WriteReport> {
         let mut events = Vec::new();
         let res = self.with(|s| -> RcResult<WriteReport> {
             Self::writable(s)?;
-            if s.queue.base.as_ref() != Some(&s.board) {
-                return Err(RcError::Conflict);
-            }
-            let backup_path = if backup {
+            // Macro names to keep if the macro change lands.
+            let macro_target = s.queue.changes.iter().rev().find_map(|c| match &c.change {
+                PendingChange::SetMacros { to, .. } => Some((c.id, to.clone())),
+                _ => None,
+            });
+            let total = s.queue.changes.len();
+            let DemoState {
+                session,
+                queue,
+                profiles,
+                ..
+            } = s;
+            let mut backup_fn = |fresh: &Snapshot| -> Result<Option<String>, String> {
+                if !backup {
+                    return Ok(None);
+                }
                 let name = format!("Backup {}", today());
-                let board = s.board.clone();
-                Self::save_profile(s, &name, &board);
-                Some(format!("Documents\\Raincheck\\{name}.rainy75.json"))
-            } else {
-                None
+                save_into(profiles, &name, fresh);
+                Ok(Some(format!("Documents\\Raincheck\\{name}.rainy75.json")))
             };
-            let changes = s.queue.changes.clone();
-            let total = changes.len();
-            for (i, c) in changes.iter().enumerate() {
-                apply_one(&mut s.board, &c.change);
-                s.queue.changes.retain(|x| x.id != c.id);
-                events.push(BackendEvent::WriteProgress { done: i + 1, total });
+            let mut progress = |done: usize, total: usize| {
+                events.push(BackendEvent::WriteProgress { done, total });
+            };
+            let res = session.write(queue, &mut backup_fn, &mut progress);
+            if let Some((id, to)) = macro_target {
+                if !s.queue.changes.iter().any(|c| c.id == id) {
+                    s.names = to.iter().map(|m| m.name.clone()).collect();
+                }
             }
-            // Every change landed: the board is the new base.
-            let next = s.queue.next_id;
-            s.queue = ChangeQueue::new(s.board.clone());
-            s.queue.next_id = next.max(1);
-            if total > 0 {
+            if s.queue.changes.len() < total {
                 s.live = None;
             }
-            events.push(BackendEvent::Snapshot(Box::new(s.board.clone())));
-            events.push(BackendEvent::Queue(Self::view(s)));
-            Ok(WriteReport {
-                written: total,
-                failed: vec![],
-                backup: backup_path,
-            })
+            Self::reread(s, &mut events);
+            res
         });
         self.emit(events);
         res
@@ -327,34 +376,29 @@ impl DemoBackend {
         let mut events = Vec::new();
         let res = self.with(|s| -> RcResult<WriteReport> {
             Self::writable(s)?;
-            let board = s.board.clone();
-            Self::save_profile(s, "Before reset", &board);
-            if macros {
-                s.board.macros = vec![Macro::default(); raincheck_core::MACRO_COUNT];
+            let DemoState {
+                session, profiles, ..
+            } = s;
+            let mut backup_fn = |fresh: &Snapshot| -> Result<Option<String>, String> {
+                save_into(profiles, "Before reset", fresh);
+                Ok(Some(
+                    "Documents\\Raincheck\\Before reset.rainy75.json".into(),
+                ))
+            };
+            let res = if macros {
+                session.reset_macros(&mut backup_fn)
             } else {
-                s.board.keymap = factory_keymap();
-                s.live = Some("Wobkey default".into());
-            }
-            // Keep pending edits, rebased on the new board.
-            let pending = s.queue.changes.clone();
-            let next = s.queue.next_id;
-            s.queue = ChangeQueue::new(s.board.clone());
-            s.queue.next_id = next.max(1);
-            for c in pending {
-                match c.change {
-                    PendingChange::SetKey {
-                        layer, key_id, to, ..
-                    } => s.queue.set_key(layer, &key_id, to),
-                    PendingChange::SetMacros { to, .. } => s.queue.set_macros(to),
+                session.reset_keymap(&mut backup_fn)
+            };
+            if res.is_ok() {
+                if macros {
+                    s.names.clear();
+                } else {
+                    s.live = Some("Wobkey default".into());
                 }
             }
-            events.push(BackendEvent::Snapshot(Box::new(s.board.clone())));
-            events.push(BackendEvent::Queue(Self::view(s)));
-            Ok(WriteReport {
-                written: 1,
-                failed: vec![],
-                backup: Some("Documents\\Raincheck\\Before reset.rainy75.json".into()),
-            })
+            Self::reread(s, &mut events);
+            res
         });
         self.emit(events);
         res
@@ -385,7 +429,8 @@ impl DemoBackend {
         self.with(|s| {
             Self::connected(s)?;
             let working = apply(&s.board, &s.queue.changes);
-            let m = Self::save_profile(s, name, &working);
+            save_into(&mut s.profiles, name, &working);
+            let m = Self::meta(s, s.profiles.last().expect("just saved"));
             if s.queue.changes.is_empty() {
                 s.live = Some(name.to_string());
             }
@@ -478,14 +523,20 @@ impl DemoBackend {
     /// Demo-only: simulate unplugging / replugging the cable.
     #[allow(dead_code)]
     pub fn set_connected(&self, connected: bool) {
-        let ev = self.with(|s| {
+        let mut events = Vec::new();
+        self.with(|s| {
+            s.session.via.t.connected = connected;
+            s.session.via.t.faults.disconnect_after = None;
             s.status = if connected {
-                ConnectionStatus::Wired(DeviceFingerprint::expected_wired())
+                ConnectionStatus::Wired(s.session.fingerprint.clone())
             } else {
                 ConnectionStatus::Disconnected
             };
-            s.status.clone()
+            events.push(BackendEvent::Connection(s.status.clone()));
+            if connected {
+                Self::reread(s, &mut events);
+            }
         });
-        self.emit(vec![BackendEvent::Connection(ev)]);
+        self.emit(events);
     }
 }
