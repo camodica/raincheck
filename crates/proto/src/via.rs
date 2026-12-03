@@ -8,13 +8,15 @@
 //! first byte is 0xFF is "unhandled".
 
 use crate::transport::{Report, Transport, TransportError, REPORT_LEN};
-use raincheck_core::{Keycode, LightingState, RcError};
+use raincheck_core::{Keycode, LightingState, RcError, MATRIX_COLS, SLOTS};
 
 /// Command bytes used by Raincheck.
 pub mod cmd {
     pub const GET_PROTOCOL_VERSION: u8 = 0x01;
     /// Not supported by the Rainy75 firmware: never relied on.
     pub const GET_KEYBOARD_VALUE: u8 = 0x02;
+    /// Broken on the Rainy75 firmware: it answers `01 00 09 ...` without
+    /// echoing the request. Use `Via::read_keycode` (0x12) instead.
     pub const DYNAMIC_KEYMAP_GET_KEYCODE: u8 = 0x04;
     pub const DYNAMIC_KEYMAP_SET_KEYCODE: u8 = 0x05;
     pub const DYNAMIC_KEYMAP_RESET: u8 = 0x06;
@@ -167,10 +169,25 @@ impl<T: Transport> Via<T> {
         Ok(u16::from_be_bytes([r[1], r[2]]))
     }
 
-    /// 0x04: read one keycode.
+    /// 0x04: read one keycode. The Rainy75 doesn't answer this properly
+    /// (see `cmd::DYNAMIC_KEYMAP_GET_KEYCODE`); kept for other boards.
     pub fn get_keycode(&mut self, layer: u8, row: u8, col: u8) -> Result<Keycode, ViaError> {
         let r = self.exchange(&[cmd::DYNAMIC_KEYMAP_GET_KEYCODE, layer, row, col], 4)?;
         Ok(Keycode(u16::from_be_bytes([r[4], r[5]])))
+    }
+
+    /// Read one keycode with a 2-byte 0x12 buffer read. Works on the
+    /// Rainy75, where 0x04 doesn't.
+    pub fn read_keycode(&mut self, layer: u8, row: u8, col: u8) -> Result<Keycode, ViaError> {
+        let (l, r, c) = (layer as usize, row as usize, col as usize);
+        if c >= MATRIX_COLS || r * MATRIX_COLS + c >= SLOTS {
+            return Err(ViaError::BadArgument("key position".into()));
+        }
+        let off = (l * SLOTS + r * MATRIX_COLS + c) * 2;
+        let off = u16::try_from(off).map_err(|_| ViaError::BadArgument("layer".into()))?;
+        let [oh, ol] = off.to_be_bytes();
+        let reply = self.exchange(&[cmd::DYNAMIC_KEYMAP_GET_BUFFER, oh, ol, 2], 4)?;
+        Ok(Keycode(u16::from_be_bytes([reply[4], reply[5]])))
     }
 
     /// 0x05: write one keycode. The reply must echo all six bytes.
@@ -314,14 +331,24 @@ mod tests {
     fn set_and_get_keycode() {
         let mut v = via();
         v.set_keycode(2, 3, 0, Keycode(0x0029)).unwrap();
-        assert_eq!(v.get_keycode(2, 3, 0).unwrap(), Keycode(0x0029));
+        assert_eq!(v.read_keycode(2, 3, 0).unwrap(), Keycode(0x0029));
     }
 
     #[test]
     fn stale_reply_is_dropped() {
         let mut v = via();
         v.t.faults.stale_replies = 3;
-        assert_eq!(v.get_keycode(0, 3, 0).unwrap(), Keycode(0x0039));
+        assert_eq!(v.read_keycode(0, 3, 0).unwrap(), Keycode(0x0039));
+    }
+
+    /// Like the real board: 0x04 gets a reply that doesn't echo, so it
+    /// times out, and `read_keycode` is what works.
+    #[test]
+    fn get_keycode_is_broken_like_the_real_board() {
+        let mut v = via();
+        v.retries = 0;
+        assert!(v.get_keycode(0, 3, 0).is_err());
+        assert_eq!(v.read_keycode(3, 5, 10).unwrap(), Keycode(0x5221));
     }
 
     #[test]

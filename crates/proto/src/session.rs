@@ -8,7 +8,8 @@
 //!    match the base snapshot; otherwise stop with `Conflict`.
 //! 3. Hand that fresh read to the backup callback. If the backup fails,
 //!    nothing is written.
-//! 4. Write each key with 0x05, read it back with 0x04, and `land` it in the
+//! 4. Write each key with 0x05, read it back with a 2-byte 0x12 read (the
+//!    Rainy75 doesn't answer 0x04 properly), and `land` it in the
 //!    queue as soon as it verifies.
 //! 5. Write macros as one full 512-byte buffer behind VIA's guard byte
 //!    (last byte 0xFF while writing, 0x00 after), and read it back.
@@ -224,7 +225,7 @@ impl<T: Transport> Session<T> {
             } else if let Some(slot) = self.slot_of(key_id) {
                 let (row, col) = ((slot / MATRIX_COLS) as u8, (slot % MATRIX_COLS) as u8);
                 self.via.set_keycode(*layer, row, col, *to)?;
-                let back = self.via.get_keycode(*layer, row, col)?;
+                let back = self.via.read_keycode(*layer, row, col)?;
                 if back == *to {
                     queue.land(c.id);
                     written += 1;
@@ -329,12 +330,12 @@ impl<T: Transport> Session<T> {
         })
     }
 
-    /// Read one key (0x04), e.g. to spot-check a slot.
+    /// Read one key (2-byte 0x12 read), e.g. to spot-check a slot.
     pub fn read_key(&mut self, layer: u8, key_id: &str) -> Result<Keycode, RcError> {
         let slot = self
             .slot_of(key_id)
             .ok_or_else(|| RcError::Io(format!("unknown key {key_id}")))?;
-        Ok(self.via.get_keycode(
+        Ok(self.via.read_keycode(
             layer,
             (slot / MATRIX_COLS) as u8,
             (slot % MATRIX_COLS) as u8,

@@ -27,7 +27,7 @@ pub struct Faults {
     pub disconnect_after: Option<u32>,
     /// Put N stale reports in front of the next reply.
     pub stale_replies: u32,
-    /// The next N key reads (0x04) return the wrong keycode.
+    /// The next N single-key reads (2-byte 0x12) return the wrong keycode.
     pub corrupt_readbacks: u32,
     /// The next N macro buffer reads (0x0E) return a wrong first byte.
     pub corrupt_macro_readbacks: u32,
@@ -126,14 +126,11 @@ impl MockKeyboard {
             cmd::MACRO_GET_BUFFER_SIZE => {
                 r[1..3].copy_from_slice(&(MACRO_BYTES as u16).to_be_bytes());
             }
+            // The real firmware answers 0x04 with `01 00 09 ...`: no echo.
             cmd::DYNAMIC_KEYMAP_GET_KEYCODE => {
-                if let Some((l, s)) = Self::slot(req[1], req[2], req[3]) {
-                    let mut code = self.keymap.layers[l][s].0;
-                    if Self::take(&mut self.faults.corrupt_readbacks) {
-                        code ^= 0x0101;
-                    }
-                    r[4..6].copy_from_slice(&code.to_be_bytes());
-                }
+                r = [0u8; REPORT_LEN];
+                r[0] = 0x01;
+                r[2] = 0x09;
             }
             cmd::DYNAMIC_KEYMAP_SET_KEYCODE => {
                 if let Some((l, s)) = Self::slot(req[1], req[2], req[3]) {
@@ -149,6 +146,10 @@ impl MockKeyboard {
                 let size = (req[3] as usize).min(REPORT_LEN - 4);
                 if off + size <= bytes.len() {
                     r[4..4 + size].copy_from_slice(&bytes[off..off + size]);
+                    if size == 2 && Self::take(&mut self.faults.corrupt_readbacks) {
+                        r[4] ^= 0x01;
+                        r[5] ^= 0x01;
+                    }
                 }
             }
             cmd::MACRO_GET_BUFFER => {
