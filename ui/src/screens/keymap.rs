@@ -140,9 +140,17 @@ fn working_code(
 /// Fn-layer label to show instead of the printed Wobkey one. We keep the
 /// factory label for firmware, vendor and lighting codes (it reads better
 /// than a decoded name) and show anything the person mapped themselves.
-fn fn_override(code: Keycode, pending: bool) -> Option<String> {
+///
+/// The real board's Fn layer repeats the base key on most keys (Fn + Q is
+/// Q) instead of using KC_TRNS, so a Fn code equal to the base code is
+/// treated like transparent: no label.
+fn fn_override(code: Keycode, base: Keycode, pending: bool, printed: bool) -> Option<String> {
+    if code == base && !pending {
+        return None;
+    }
     match code.decode() {
         KeyAction::Transparent | KeyAction::NoOp if pending => Some(String::new()),
+        KeyAction::Vendor(_) if !printed => Some(short(code)),
         KeyAction::Basic(_)
         | KeyAction::Modded { .. }
         | KeyAction::Macro(_)
@@ -316,7 +324,8 @@ pub fn KeymapScreen() -> impl IntoView {
             .filter_map(|k| {
                 let pending = pending_for(&q.changes, 1, k.id).is_some();
                 let w = working_code(&snap, &q.changes, 1, k);
-                fn_override(w, pending).map(|s| (k.id, s))
+                let base = working_code(&snap, &q.changes, 0, k);
+                fn_override(w, base, pending, k.fn_label.is_some()).map(|s| (k.id, s))
             })
             .collect::<Vec<_>>()
     });

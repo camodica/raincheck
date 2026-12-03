@@ -27,7 +27,8 @@ fn fn_labels(snap: &Snapshot) -> Vec<(&'static str, String)> {
             let code = *fn_layer.get(k.slot())?;
             match code.decode() {
                 KeyAction::Transparent | KeyAction::NoOp | KeyAction::Firmware => None,
-                _ if code == k.default_code => None,
+                // The Fn layer repeats most base keys: no label for those.
+                _ if code == k.default_code || snap.keymap.get(0, k.slot()) == code => None,
                 _ => Some((k.id, code.short_label())),
             }
         })
