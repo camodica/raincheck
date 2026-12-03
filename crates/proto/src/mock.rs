@@ -13,7 +13,7 @@
 use crate::transport::{Report, Transport, TransportError, REPORT_LEN};
 use crate::via::{cmd, rgb, CHANNEL_RGB_MATRIX};
 use raincheck_core::{
-    layout, DeviceFingerprint, Keycode, Keymap, LightingState, LAYERS, MACRO_BYTES, MACRO_COUNT,
+    DeviceFingerprint, Keycode, Keymap, LightingState, LAYERS, MACRO_BYTES, MACRO_COUNT,
     MATRIX_COLS, SLOTS,
 };
 use std::collections::VecDeque;
@@ -54,56 +54,13 @@ pub struct MockKeyboard {
     last_reply: Option<Report>,
 }
 
-/// The factory Fn layer, from the probe summary and the Wobkey manual.
-pub fn factory_fn_layer() -> Vec<Keycode> {
-    let mut v = vec![Keycode::TRANSPARENT; SLOTS];
-    let put = |v: &mut Vec<Keycode>, id: &str, code: u16| {
-        if let Some(k) = layout::key(id) {
-            v[k.slot()] = Keycode(code);
-        }
-    };
-    // F-row is firmware-handled (0xFFFF) except the connection keys.
-    for f in 4..=12 {
-        put(&mut v, &format!("F{f}"), 0xFFFF);
-    }
-    put(&mut v, "F1", 0x7F01);
-    put(&mut v, "F2", 0x7F02);
-    put(&mut v, "F3", 0x7F03);
-    put(&mut v, "F4", 0x7F04);
-    put(&mut v, "Tab", 0x7F05);
-    put(&mut v, "Win", 0x7F06);
-    put(&mut v, "Esc", 0x7F07);
-    put(&mut v, "H", 0x7F08);
-    put(&mut v, "L", 0x7F09);
-    put(&mut v, "Space", 0x7F0A);
-    // Lighting (VIA v11 RGB codes).
-    put(&mut v, "Bksp", 0x7820);
-    put(&mut v, "Enter", 0x7821);
-    put(&mut v, "LBr", 0x7823);
-    put(&mut v, "RBr", 0x7825);
-    put(&mut v, "Up", 0x7827);
-    put(&mut v, "Down", 0x7828);
-    put(&mut v, "Right", 0x7829);
-    put(&mut v, "Left", 0x782A);
-    v
-}
-
-/// The factory keymap: layer 0 and 2 are the base layout, 1 and 3 the Fn
-/// layer. Slots 112-113 hold VOLD/VOLU on the base layers (no knob).
+/// The keymap read from Corbin's board by the read-only probe
+/// (`fixtures/keymap.bin`): the base layout on layers 0 and 2, the Wobkey
+/// Fn layer on layer 1 (RGB 0x7820.. and Evision 0x7F.. codes, 0xFFFF on
+/// the F-row) and VOLD/VOLU in the unused knob slots 112-113.
 pub fn factory_keymap() -> Keymap {
-    let mut base = layout::default_layer0();
-    base[7 * MATRIX_COLS] = Keycode(0x00AA);
-    base[7 * MATRIX_COLS + 1] = Keycode(0x00A9);
-    let fnl = factory_fn_layer();
-    let mut km = Keymap::default();
-    for (l, layer) in km.layers.iter_mut().enumerate() {
-        *layer = if l % 2 == 1 {
-            fnl.clone()
-        } else {
-            base.clone()
-        };
-    }
-    km
+    Keymap::from_be_bytes(include_bytes!("../../../fixtures/keymap.bin"))
+        .expect("fixtures/keymap.bin is 4 layers of 128 keycodes")
 }
 
 impl Default for MockKeyboard {
@@ -281,6 +238,7 @@ impl Transport for MockKeyboard {
 mod tests {
     use super::*;
     use crate::via::Via;
+    use raincheck_core::layout;
 
     #[test]
     fn handshake() {
@@ -293,6 +251,10 @@ mod tests {
         let km = factory_keymap();
         let cal = layout::calibrate(&km.layers[0]);
         assert!(cal.unmatched.is_empty(), "{:?}", cal.unmatched);
+        // The layout table already matches the real board: nothing moves.
+        for (id, slot) in &cal.slots {
+            assert_eq!(layout::key(id).unwrap().slot(), *slot, "{id}");
+        }
     }
 
     #[test]
