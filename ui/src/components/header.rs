@@ -46,8 +46,8 @@ pub fn Header() -> impl IntoView {
     let demo = app.backend.with_value(|b| b.is_demo());
 
     view! {
-        <header class="header" data-tauri-drag-region="">
-            <div class="header__brand" data-tauri-drag-region="">
+        <header class="header" data-tauri-drag-region="deep">
+            <div class="header__brand">
                 <Svg icon=Icon::Cloud/>
                 <span>"Raincheck"</span>
                 {demo.then(|| view! { <span class="badge badge--info">"Demo"</span> })}
