@@ -54,11 +54,11 @@ pub fn App() -> impl IntoView {
     }
 
     view! {
-        <div class="app">
+        <div class="app" data-tauri-drag-region="">
             <div class="app__cloud app__cloud--a" aria-hidden="true"></div>
             <div class="app__cloud app__cloud--b" aria-hidden="true"></div>
             <div class="app__cloud app__cloud--c" aria-hidden="true"></div>
-            <div class="app__body">
+            <div class="app__body" data-tauri-drag-region="">
                 <Header/>
                 <NoticeBar/>
                 <div class="app__screen">
