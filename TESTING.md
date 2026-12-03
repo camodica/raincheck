@@ -60,7 +60,7 @@ Before you start:
 9. **Timing.** In Settings, turn on Detailed logging, write one change,
    and save diagnostics. Each write should answer well under 500 ms.
 10. **Lighting reads.** The Lighting screen shows effect, brightness,
-    speed and color. Cycle effects with Fn + Enter and press Read again:
+    speed and color. Cycle effects with Fn + \ and press Read again:
     the numbers change. If the backlight never shows a color, it's white
     only. Tell Claude so the color controls can be removed.
 11. **Lighting keys (experimental).** Only after 1 to 10 pass. Add

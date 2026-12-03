@@ -2,11 +2,15 @@
 //!
 //! Owned by the scaffold. Ported from the design canvas `Keyboard.dc.html`.
 //!
-//! Matrix positions are PROVISIONAL: the design has no matrix data and the
-//! full probe dump lives on Corbin's PC. They follow the probe summary
-//! (visual row = matrix row, keys numbered left to right). On first connect
-//! the app calibrates them by matching layer-0 keycodes against
-//! `default_code` (spec, review change 12). See `calibrate`.
+//! Matrix positions come from the read-only probe of Corbin's board
+//! (`fixtures/keymap.bin`, 2026-12-01, confirmed again 2026-12-03). The
+//! matrix has gaps: (3,12) holds ISO `#`, (4,1) ISO `\` and (4,12) `Ro`,
+//! none of which have a key on the ANSI board. On connect the app still
+//! calibrates them by matching layer-0 keycodes against `default_code`
+//! (spec, review change 12) and reports any key that moved. See `calibrate`.
+//!
+//! Fn labels follow the Wobkey manual (wiki.wobkey.com, Rainy-75 User
+//! Manual and Quick Start) checked against the board's real Fn layer.
 
 use crate::keycode::Keycode;
 
@@ -33,7 +37,7 @@ pub struct KeyDef {
     pub name: &'static str,
     /// Factory base-layer keycode.
     pub default_code: Keycode,
-    /// Provisional matrix position `(row, col)`.
+    /// Matrix position `(row, col)`.
     pub matrix: (u8, u8),
     /// Black cap (Esc, Enter, Space).
     pub black: bool,
@@ -74,7 +78,7 @@ macro_rules! key {
 
 pub static KEYS: [KeyDef; 81] = [
     // Row 0
-    key!("Esc", 1.0, ["Esc"], "Esc", 0x0029, (0, 0), black; fn "Reset"),
+    key!("Esc", 1.0, ["Esc"], "Esc", 0x0029, (0, 0), black),
     key!("F1", 1.0, ["F1"], "F1", 0x003A, (0, 1); fn "BT 1"),
     key!("F2", 1.0, ["F2"], "F2", 0x003B, (0, 2); fn "BT 2"),
     key!("F3", 1.0, ["F3"], "F3", 0x003C, (0, 3); fn "BT 3"),
@@ -106,7 +110,7 @@ pub static KEYS: [KeyDef; 81] = [
     key!("Bksp", 2.0, ["Backspace"], "Backspace", 0x002A, (1, 13), centered; fn "Light"),
     key!("End", 1.0, ["End"], "End", 0x004D, (1, 14), centered),
     // Row 2
-    key!("Tab", 1.5, ["Tab"], "Tab", 0x002B, (2, 0); fn "Wired"),
+    key!("Tab", 1.5, ["Tab"], "Tab", 0x002B, (2, 0); fn "Mode"),
     key!("Q", 1.0, ["Q"], "Q", 0x0014, (2, 1)),
     key!("W", 1.0, ["W"], "W", 0x001A, (2, 2)),
     key!("E", 1.0, ["E"], "E", 0x0008, (2, 3)),
@@ -117,10 +121,10 @@ pub static KEYS: [KeyDef; 81] = [
     key!("I", 1.0, ["I"], "I", 0x000C, (2, 8)),
     key!("O", 1.0, ["O"], "O", 0x0012, (2, 9)),
     key!("P", 1.0, ["P"], "P", 0x0013, (2, 10)),
-    key!("LBr", 1.0, ["{", "["], "Left bracket", 0x002F, (2, 11); fn "Hue"),
-    key!("RBr", 1.0, ["}", "]"], "Right bracket", 0x0030, (2, 12); fn "Sat"),
-    key!("Bslash", 1.5, ["|", "\\"], "Backslash", 0x0031, (2, 13)),
-    key!("PgUp", 1.0, ["PgUp"], "Page Up", 0x004B, (2, 14), centered),
+    key!("LBr", 1.0, ["{", "["], "Left bracket", 0x002F, (2, 11); fn "Sat −"),
+    key!("RBr", 1.0, ["}", "]"], "Right bracket", 0x0030, (2, 12); fn "Sat +"),
+    key!("Bslash", 1.5, ["|", "\\"], "Backslash", 0x0031, (2, 13); fn "Effect"),
+    key!("PgUp", 1.0, ["PgUp"], "Page Up", 0x004B, (3, 14), centered),
     // Row 3
     key!("Caps", 1.75, ["Caps Lock"], "Caps Lock", 0x0039, (3, 0)),
     key!("A", 1.0, ["A"], "A", 0x0004, (3, 1)),
@@ -131,43 +135,43 @@ pub static KEYS: [KeyDef; 81] = [
     key!("H", 1.0, ["H"], "H", 0x000B, (3, 6); fn "Low lag"),
     key!("J", 1.0, ["J"], "J", 0x000D, (3, 7)),
     key!("K", 1.0, ["K"], "K", 0x000E, (3, 8)),
-    key!("L", 1.0, ["L"], "L", 0x000F, (3, 9); fn "Eco"),
+    key!("L", 1.0, ["L"], "L", 0x000F, (3, 9)),
     key!("Semi", 1.0, [":", ";"], "Semicolon", 0x0033, (3, 10)),
     key!("Quote", 1.0, ["\"", "'"], "Quote", 0x0034, (3, 11)),
-    key!("Enter", 2.25, ["Enter"], "Enter", 0x0028, (3, 12), black, centered; fn "Effect"),
+    key!("Enter", 2.25, ["Enter"], "Enter", 0x0028, (3, 13), black, centered; fn "Color"),
     key!(
         "PgDn",
         1.0,
         ["PgDn"],
         "Page Down",
         0x004E,
-        (3, 13),
+        (3, 15),
         centered
     ),
     // Row 4
     key!("LShift", 2.25, ["Shift"], "Left Shift", 0x00E1, (4, 0)),
-    key!("Z", 1.0, ["Z"], "Z", 0x001D, (4, 1)),
-    key!("X", 1.0, ["X"], "X", 0x001B, (4, 2)),
-    key!("C", 1.0, ["C"], "C", 0x0006, (4, 3)),
-    key!("V", 1.0, ["V"], "V", 0x0019, (4, 4)),
-    key!("B", 1.0, ["B"], "B", 0x0005, (4, 5)),
-    key!("N", 1.0, ["N"], "N", 0x0011, (4, 6)),
-    key!("M", 1.0, ["M"], "M", 0x0010, (4, 7); fn "?"),
-    key!("Comma", 1.0, ["<", ","], "Comma", 0x0036, (4, 8)),
-    key!("Dot", 1.0, [">", "."], "Period", 0x0037, (4, 9)),
-    key!("Slash", 1.0, ["?", "/"], "Slash", 0x0038, (4, 10)),
-    key!("RShift", 1.75, ["Shift"], "Right Shift", 0x00E5, (4, 11); fn "?"),
-    key!("Up", 1.0, [""], "Up arrow", 0x0052, (4, 12), centered; fn "Bright +"),
+    key!("Z", 1.0, ["Z"], "Z", 0x001D, (4, 2)),
+    key!("X", 1.0, ["X"], "X", 0x001B, (4, 3)),
+    key!("C", 1.0, ["C"], "C", 0x0006, (4, 4)),
+    key!("V", 1.0, ["V"], "V", 0x0019, (4, 5)),
+    key!("B", 1.0, ["B"], "B", 0x0005, (4, 6)),
+    key!("N", 1.0, ["N"], "N", 0x0011, (4, 7)),
+    key!("M", 1.0, ["M"], "M", 0x0010, (4, 8); fn "Mac/Win"),
+    key!("Comma", 1.0, ["<", ","], "Comma", 0x0036, (4, 9)),
+    key!("Dot", 1.0, [">", "."], "Period", 0x0037, (4, 10)),
+    key!("Slash", 1.0, ["?", "/"], "Slash", 0x0038, (4, 11)),
+    key!("RShift", 1.75, ["Shift"], "Right Shift", 0x00E5, (4, 13)),
+    key!("Up", 1.0, [""], "Up arrow", 0x0052, (4, 14), centered; fn "Bright +"),
     // Row 5
     key!("LCtrl", 1.25, ["Ctrl"], "Left Ctrl", 0x00E0, (5, 0)),
     key!("Win", 1.25, ["Win"], "Windows", 0x00E3, (5, 1); fn "Win lock"),
     key!("LAlt", 1.25, ["Alt"], "Alt", 0x00E2, (5, 2)),
-    key!("Space", 6.25, [""], "Space", 0x002C, (5, 3), black; fn "?"),
-    key!("Fn", 1.25, ["Fn"], "Fn", 0x5221, (5, 4)),
-    key!("RCtrl", 1.25, ["Ctrl"], "Right Ctrl", 0x00E4, (5, 5)),
-    key!("Left", 1.0, [""], "Left arrow", 0x0050, (5, 6), centered; fn "Slower"),
-    key!("Down", 1.0, [""], "Down arrow", 0x0051, (5, 7), centered; fn "Bright −"),
-    key!("Right", 1.0, [""], "Right arrow", 0x004F, (5, 8), centered; fn "Faster"),
+    key!("Space", 6.25, [""], "Space", 0x002C, (5, 8), black; fn "Battery"),
+    key!("Fn", 1.25, ["Fn"], "Fn", 0x5221, (5, 10)),
+    key!("RCtrl", 1.25, ["Ctrl"], "Right Ctrl", 0x00E4, (5, 11)),
+    key!("Left", 1.0, [""], "Left arrow", 0x0050, (5, 13), centered; fn "Slower"),
+    key!("Down", 1.0, [""], "Down arrow", 0x0051, (5, 14), centered; fn "Bright −"),
+    key!("Right", 1.0, [""], "Right arrow", 0x004F, (5, 15), centered; fn "Faster"),
 ];
 
 /// Look a key up by id.
@@ -273,6 +277,19 @@ mod tests {
     fn calibrate_defaults_matches_everything() {
         let cal = calibrate(&default_layer0());
         assert!(cal.unmatched.is_empty(), "{:?}", cal.unmatched);
+    }
+
+    /// Layer 0 of Corbin's board as the probe read it: every key is found
+    /// once, at the slot the table says.
+    #[test]
+    fn real_board_layer0_matches_table() {
+        let bytes = include_bytes!("../../../fixtures/keymap.bin");
+        let km = crate::Keymap::from_be_bytes(bytes).unwrap();
+        let cal = calibrate(&km.layers[0]);
+        assert!(cal.unmatched.is_empty(), "{:?}", cal.unmatched);
+        for (id, slot) in &cal.slots {
+            assert_eq!(key(id).unwrap().slot(), *slot, "{id} moved");
+        }
     }
 
     #[test]

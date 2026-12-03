@@ -215,8 +215,8 @@ pub enum KeyAction {
     /// Media / system keys (volume, play, mute...): the raw keycode,
     /// 0xA5..=0xC2.
     Media(u16),
-    /// Keyboard-specific range 0x7F00..=0x7FFF. The Rainy75 uses
-    /// 0x7F01..=0x7F0A for BT/2.4G/Win-lock etc. (labels are best guesses).
+    /// Keyboard-specific range 0x7F00..=0x7FFF. The Rainy75's Fn layer uses
+    /// 0x7F01 and 0x7F05..=0x7F0A (see `vendor_name`).
     Vendor(u16),
     Macro(u8),
     Transparent,
@@ -725,21 +725,23 @@ fn media_name(c: u16) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Evision vendor codes seen on the Rainy75 Fn layer. The mapping of
-/// codes to functions is a BEST GUESS from the Wobkey manual's Fn list
-/// and has not been confirmed on hardware: (short, long).
+/// Evision vendor codes on the Rainy75 Fn layer: (short, long).
+///
+/// Mapped by where each code sits on Corbin's board (fixtures/keymap.bin,
+/// layer 1) against the Wobkey manual's Fn list. 0x7F01, 0x7F05, 0x7F06,
+/// 0x7F07 and 0x7F09 match a documented Fn combo; 0x7F08 (Fn + Right Shift)
+/// and 0x7F0A (Fn + L) aren't in the manual, so they keep neutral labels.
+/// 0x7F02..=0x7F04 aren't on the board at all (BT 1-3 and 2.4 GHz live
+/// on the 0xFFFF F-row slots).
 fn vendor_name(c: u16) -> Option<(&'static str, &'static str)> {
     Some(match c {
-        0x7F01 => ("BT 1", "Bluetooth device 1"),
-        0x7F02 => ("BT 2", "Bluetooth device 2"),
-        0x7F03 => ("BT 3", "Bluetooth device 3"),
-        0x7F04 => ("2.4G", "Switch to 2.4 GHz"),
-        0x7F05 => ("Wired", "Switch to wired"),
-        0x7F06 => ("Win lock", "Lock Windows key"),
-        0x7F07 => ("Low lag", "Ultra-low latency"),
-        0x7F08 => ("Eco", "Battery saver"),
-        0x7F09 => ("Battery", "Show battery level"),
-        0x7F0A => ("Reset", "Factory reset (hold 3 s)"),
+        0x7F01 => ("Mode", "Cycle wired / 2.4 GHz / Bluetooth"),
+        0x7F05 => ("Win lock", "Lock the Windows key"),
+        0x7F06 => ("Mac/Win", "Switch Mac / Windows layout (hold 3 s)"),
+        0x7F07 => ("Low lag", "Ultra-low latency on/off"),
+        0x7F08 => ("Fn·RShift", "Wobkey function (not in the manual)"),
+        0x7F09 => ("Battery", "Show battery level (hold)"),
+        0x7F0A => ("Fn·L", "Wobkey function (not in the manual)"),
         _ => return None,
     })
 }
@@ -1078,7 +1080,7 @@ mod tests {
         assert_eq!(Keycode::macro_key(2).short_label(), "M3");
         assert_eq!(Keycode::macro_key(2).long_label(), "Run macro 3");
         assert_eq!(Keycode(0x7823).short_label(), "Hue");
-        assert_eq!(Keycode(0x7F01).short_label(), "BT 1");
+        assert_eq!(Keycode(0x7F01).short_label(), "Mode");
         assert_eq!(Keycode(0x021E).short_label(), "!");
         assert_eq!(Keycode(0x0106).short_label(), "Ctrl+C");
         assert_eq!(Keycode(0x00A9).short_label(), "Vol +");
