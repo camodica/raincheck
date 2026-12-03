@@ -291,7 +291,7 @@ pub fn LightingScreen() -> impl IntoView {
             <p class="t-small">"Your keyboard reports its lighting but ignores changes sent from apps. Only key presses on the keyboard itself can change it, so the app puts the controls on keys you'll remember."</p>
             <div class="t-label lighting__spots">"Wobkey's spots today"</div>
             <div class="lighting__combos">
-                {[("Bksp", "On / off"), ("Enter", "Next effect"), ("↑ ↓", "Brighter / dimmer"), ("← →", "Slower / faster"), ("[ ]", "Hue / saturation")]
+                {[("Bksp", "On / off"), ("\\", "Next effect"), ("Enter", "Next color"), ("↑ ↓", "Brighter / dimmer"), ("← →", "Slower / faster"), ("[ ]", "Less / more saturation")]
                     .into_iter().map(|(k, d)| view! {
                         <div class="lighting__combo"><KeyChip text=format!("Fn + {k}")/><span class="t-caption">{d}</span></div>
                     }).collect_view()}

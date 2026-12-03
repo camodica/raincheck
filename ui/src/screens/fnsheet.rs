@@ -32,10 +32,11 @@ fn factory() -> Vec<FactoryGroup> {
             Group::Connection,
             "Connection",
             vec![
-                ("Fn + Tab", "Wired"),
+                ("Fn + Tab", "Wired / 2.4 GHz / Bluetooth"),
                 ("Fn + F1 / F2 / F3", "Bluetooth 1, 2, 3"),
-                ("Fn + F1–F3, hold 3 s", "Pair that slot"),
+                ("Fn + F1–F3, hold", "Pair that slot"),
                 ("Fn + H", "Ultra-low latency"),
+                ("Fn + M, hold 3 s", "Mac / Windows layout"),
             ],
         ),
         (
@@ -43,19 +44,20 @@ fn factory() -> Vec<FactoryGroup> {
             "Lighting",
             vec![
                 ("Fn + Backspace", "On / off"),
-                ("Fn + Enter", "Next effect"),
+                ("Fn + \\", "Next effect"),
+                ("Fn + Enter", "Next color"),
                 ("Fn + ↑ / ↓", "Brighter / dimmer"),
                 ("Fn + ← / →", "Slower / faster"),
-                ("Fn + [ / ]", "Hue / saturation"),
+                ("Fn + [ / ]", "Less / more saturation"),
             ],
         ),
         (
             Group::Power,
             "Power and safety",
             vec![
-                ("Fn + L", "Battery saver"),
+                ("Fn + Space, hold", "Show battery level"),
                 ("Fn + Win", "Lock Windows key"),
-                ("Fn + Esc, hold 3 s", "Factory reset"),
+                ("Esc, hold 3 s", "Factory reset"),
             ],
         ),
     ]
@@ -90,8 +92,12 @@ fn custom_fn_keys(app: &AppState) -> Vec<(&'static str, String, String)> {
         .iter()
         .filter_map(|k| {
             let code = working_code(app, 1, k.id)?;
-            let mine = queued.iter().any(|q| q == k.id) || k.fn_label.is_none();
-            if !mine {
+            let queued = queued.iter().any(|q| q == k.id);
+            let mine = queued || k.fn_label.is_none();
+            // The real Fn layer repeats most base keys (Fn + Q is Q):
+            // that's not a Fn shortcut, so don't list it.
+            let same_as_base = working_code(app, 0, k.id) == Some(code);
+            if !mine || (same_as_base && !queued) {
                 return None;
             }
             describe(code).map(|(short, long)| (k.id, short, long))
